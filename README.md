@@ -1,7 +1,7 @@
 # CloudFormation Nested Stack Template : Simple EMail Service Identity
 
 <!-- Row 1: Status - Most Important -->
-[![Release](https://img.shields.io/github/v/release/subhamay-bhattacharyya-cfn/cfn-nested-aws-ses-email-identity?label=Release)](https://github.com/subhamay-bhattacharyya-cfn/cfn-nested-aws-ses-email-identity/releases)&nbsp;[![Release Workflow](https://github.com/subhamay-bhattacharyya-cfn/cfn-nested-aws-ses-email-identity/actions/workflows/release.yaml/badge.svg)](https://github.com/subhamay-bhattacharyya-cfn/cfn-nested-aws-ses-email-identity/actions/workflows/release.yaml)&nbsp;[![Issues](https://img.shields.io/github/issues/subhamay-bhattacharyya-cfn/cfn-nested-aws-ses-email-identity)](https://github.com/subhamay-bhattacharyya-cfn/cfn-nested-aws-ses-email-identity/issues)&nbsp;[![Last Commit](https://img.shields.io/github/last-commit/subhamay-bhattacharyya-cfn/cfn-nested-aws-ses-email-identity)](https://github.com/subhamay-bhattacharyya-cfn/cfn-nested-aws-ses-email-identity/commits)
+[![Release](https://img.shields.io/github/v/release/subhamay-bhattacharyya-cfn/cfn-nested-aws-ses-email-identity?label=Release)](https://github.com/subhamay-bhattacharyya-cfn/cfn-nested-aws-ses-email-identity/releases)&nbsp;[![Release Workflow](https://github.com/subhamay-bhattacharyya-cfn/cfn-nested-aws-ses-email-identity/actions/workflows/ci.yaml/badge.svg)](https://github.com/subhamay-bhattacharyya-cfn/cfn-nested-aws-ses-email-identity/actions/workflows/ci.yaml)&nbsp;[![Issues](https://img.shields.io/github/issues/subhamay-bhattacharyya-cfn/cfn-nested-aws-ses-email-identity)](https://github.com/subhamay-bhattacharyya-cfn/cfn-nested-aws-ses-email-identity/issues)&nbsp;[![Last Commit](https://img.shields.io/github/last-commit/subhamay-bhattacharyya-cfn/cfn-nested-aws-ses-email-identity)](https://github.com/subhamay-bhattacharyya-cfn/cfn-nested-aws-ses-email-identity/commits)
 
 <!-- Row 2: Code Quality -->
 [![Top Language](https://img.shields.io/badge/Languages-Python%20%7C%20YAML-blue)](https://github.com/subhamay-bhattacharyya-cfn/cfn-nested-aws-ses-email-identity)&nbsp;[![Commits](https://img.shields.io/github/commit-activity/t/subhamay-bhattacharyya-cfn/cfn-nested-aws-ses-email-identity)](https://github.com/subhamay-bhattacharyya-cfn/cfn-nested-aws-ses-email-identity/commits)
@@ -15,266 +15,65 @@
 <!-- Row 5: Custom Metrics -->
 [![Custom Endpoint](https://img.shields.io/endpoint?url=https://gist.githubusercontent.com/bsubhamay/a6b789898e071aaaf209977d77b91032/raw/cfn-nested-aws-ses-email-identity.json)](https://gist.github.com/subhamay-bhattacharyya/a6b789898e071aaaf209977d77b91032)
 
-## SES Email Identity Stack
+---
 
-`cloudformation/template.yaml` is a root CloudFormation template that optionally registers an [Amazon SES](https://aws.amazon.com/ses/) email identity. The identity is created only when `SesEmailIdentity` is set. Leave it empty and the stack creates no resources.
+## Overview
 
-### Parameters
+`cloudformation/template.yaml` is a root CloudFormation stack that optionally registers an [Amazon SES](https://aws.amazon.com/ses/) email identity. The identity is either an email address or a domain, and the AWS account can send email from it once it is verified.
 
-| Parameter | Type | Default | Description |
+The identity is created only when `SesEmailIdentity` is set. Leave it empty and the stack creates no resources.
+
+## Resources
+
+| Logical ID | Type | Created when | Description |
 | --- | --- | --- | --- |
-| `SesEmailIdentity` | String | `""` | An email address (`alerts@example.com`) or a domain (`example.com`). Empty skips creation. |
+| `SesEmailIdentityResource` | `AWS::SES::EmailIdentity` | `SesEmailIdentity` is non-empty | Registers the email address or domain as an SES identity, tagged with `Project`, `Environment` and `CiSuffix` |
 
-### Outputs
+## Parameters
 
-- `SesEmailIdentityName` — The SES identity that was created (only when `SesEmailIdentity` is set)
+| Parameter | Type | Required | Default | Constraints |
+| --- | --- | --- | --- | --- |
+| `ProjectName` | String | Yes | — | 1–64 characters; lowercase letters, numbers and hyphens; must start and end with a letter or number |
+| `Environment` | String | Yes | — | 1–16 characters; lowercase letters and numbers only (for example `devl`, `stag`, `prod`) |
+| `CiSuffix` | String | No | `""` | Up to 16 characters; lowercase letters, numbers and hyphens. Use it in CI so test stacks do not collide. |
+| `SesEmailIdentity` | String | No | `""` | An email address (`alerts@example.com`) or a domain (`example.com`). Empty skips creation. |
 
-### Deploy
+## Outputs
+
+| Output | Description |
+| --- | --- |
+| `SesEmailIdentityName` | The SES identity created by the stack. Present only when `SesEmailIdentity` is set. |
+
+## Deploy
+
+`cloudformation/parameters.json` and `cloudformation/stack-config.json` hold the default values and stack name used by this repository.
 
 ```bash
 aws cloudformation deploy \
   --template-file cloudformation/template.yaml \
-  --stack-name ses-email-identity \
-  --parameter-overrides SesEmailIdentity=alerts@example.com \
+  --stack-name cfn-nested-aws-ses-email-identity-stack \
+  --parameter-overrides \
+    ProjectName=cfn-nested \
+    Environment=devl \
+    SesEmailIdentity=alerts@example.com \
   --region us-east-1
 ```
 
-### Verify the Identity
+To deploy without an SES identity, omit `SesEmailIdentity` (or pass an empty value).
+
+## Verify the Identity
 
 - **Email address:** SES sends a verification email. The identity stays `PENDING` until the link in that email is clicked.
 - **Domain:** SES requires DNS records (DKIM CNAMEs, and optionally a verification TXT record). Add them to the domain's DNS. The identity stays `PENDING` until they resolve. Get the records from the SES console or with `aws sesv2 get-email-identity --email-identity example.com`.
 
 > **Note:** New SES accounts start in the sandbox, which limits sending to verified identities. Request production access in SES before sending to unverified recipients.
 
----
-
-This repository contains nested CloudFormation templates for deploying S3 buckets with security best practices and optional policy enforcement.
-
-## Overview
-
-This is a **nested stack template** designed to be invoked from a parent/root CloudFormation stack. Templates are stored in this repository and should be uploaded to an S3 bucket for reference by parent stacks.
-
-## Template Files
-
-### CloudFormation Templates
-
-- **`templates/s3-bucket.yaml`** — Nested template for S3 bucket creation (versioning, public access blocking)
-- **`templates/s3-bucket-policy.yaml`** — Optional nested template for S3 bucket policy (encryption enforcement, secure transport)
-
-### Parameter Files
-
-- **`parameters/parameters.json`** — Parameter values for development environment
-
-## Template Features
-
-### S3 Bucket Template (s3-bucket.yaml)
-
-- ✅ Versioning enabled by default
-- ✅ Public Access Blocking
-- ✅ Smart bucket naming (project prefix, account ID, environment, region)
-- ✅ Optional CI suffix support
-
-### S3 Bucket Policy Template (s3-bucket-policy.yaml)
-
-- ✅ Encryption enforcement on uploads
-- ✅ Secure transport enforcement (HTTPS only)
-- ✅ Optional/conditional policy rules
-
-## Parameters
-
-### S3 Bucket Parameters
-
-| Parameter | Type | Default | Description |
-| ----------- | ------ | --------- | ------------- |
-| `ProjectName` | String | — | Project name to use as bucket prefix (required) |
-| `BucketBaseName` | String | `cfn-bucket` | Base name for S3 bucket |
-| `environment` | String | `devl` | Deployment environment (devl, stag, prod) |
-| `CiSuffix` | String | `""` | Optional CI suffix to append to bucket name |
-
-### S3 Bucket Policy Parameters
-
-**Generic (Standalone) Mode:**
-
-| Parameter | Type | Description |
-| ----------- | ------ | ------------- |
-| `BucketName` | String | Direct bucket name (use for any bucket) |
-
-**Integrated Mode (with bucket template):**
-
-| Parameter | Type | Default | Description |
-| ----------- | ------ | --------- | ------------- |
-| `ProjectName` | String | — | Project name (must match bucket template) |
-| `BucketBaseName` | String | `cfn-bucket` | Base name (must match bucket template) |
-| `environment` | String | `devl` | Environment (must match bucket template) |
-| `CiSuffix` | String | `""` | CI suffix (must match bucket template) |
-
-**Usage:** If `BucketName` is provided (non-empty), it takes precedence. Otherwise, the bucket name is constructed from ProjectName/BucketBaseName/environment/CiSuffix.
-
-## Outputs
-
-### S3 Bucket Template Outputs
-
-- `S3BucketName` — S3 bucket name
-- `S3BucketArn` — S3 bucket ARN
-
-### S3 Bucket Policy Template Outputs
-
-- `BucketName` — Bucket name with policy applied
-- `PolicyStatus` — Policy application status (Applied)
-
-## Usage
-
-### 1. Upload Templates to S3
+## Validate
 
 ```bash
-aws s3 cp templates/s3-bucket.yaml s3://your-cfn-bucket/templates/s3-bucket.yaml
-aws s3 cp templates/s3-bucket-policy.yaml s3://your-cfn-bucket/templates/s3-bucket-policy.yaml
+cfn-lint cloudformation/template.yaml
+aws cloudformation validate-template --template-body file://cloudformation/template.yaml --region us-east-1
 ```
-
-### 2. Reference from Parent Stack
-
-In your parent/root CloudFormation template:
-
-```yaml
-S3BucketNestedStack:
-  Type: AWS::CloudFormation::Stack
-  Properties:
-    TemplateURL: https://s3.amazonaws.com/your-cfn-bucket/templates/s3-bucket.yaml
-    Parameters:
-      ProjectName: !Ref ProjectName
-      BucketBaseName: cfn-bucket
-      environment: !Ref Environment
-      CiSuffix: !Ref CiSuffix
-    Tags:
-      - Key: Environment
-        Value: !Ref Environment
-
-S3PolicyNestedStack:
-  Type: AWS::CloudFormation::Stack
-  DependsOn: S3BucketNestedStack
-  Properties:
-    TemplateURL: https://s3.amazonaws.com/your-cfn-bucket/templates/s3-bucket-policy.yaml
-    Parameters:
-      BucketName: !GetAtt S3BucketNestedStack.Outputs.S3BucketName
-      ProjectName: ""
-      BucketBaseName: cfn-bucket
-      environment: !Ref Environment
-      CiSuffix: !Ref CiSuffix
-    Tags:
-      - Key: Environment
-        Value: !Ref Environment
-
-Outputs:
-  BucketName:
-    Value: !GetAtt S3BucketNestedStack.Outputs.S3BucketName
-  BucketArn:
-    Value: !GetAtt S3BucketNestedStack.Outputs.S3BucketArn
-```
-
-### 3. Deploy Using AWS CLI
-
-#### Option A: Deploy Bucket Only
-
-```bash
-# Development (without CI prefix)
-aws cloudformation create-stack \
-  --stack-name cfn-s3-bucket-dev \
-  --template-body file://templates/s3-bucket.yaml \
-  --parameters file://parameters/dev.json
-
-# Staging (without CI prefix)
-aws cloudformation create-stack \
-  --stack-name cfn-s3-bucket-stag \
-  --template-body file://templates/s3-bucket.yaml \
-  --parameters file://parameters/staging.json
-
-# Production (without CI prefix)
-aws cloudformation create-stack \
-  --stack-name cfn-s3-bucket-prod \
-  --template-body file://templates/s3-bucket.yaml \
-  --parameters file://parameters/prod.json
-```
-
-#### Option B: Deploy Bucket + Policy (Recommended)
-
-```bash
-# Deploy bucket first
-aws cloudformation create-stack \
-  --stack-name cfn-s3-bucket-dev \
-  --template-body file://templates/s3-bucket.yaml \
-  --parameters file://parameters/dev.json
-
-# Wait for bucket to be created
-aws cloudformation wait stack-create-complete --stack-name cfn-s3-bucket-dev
-
-# Get the bucket name from stack outputs
-BUCKET_NAME=$(aws cloudformation describe-stacks \
-  --stack-name cfn-s3-bucket-dev \
-  --query 'Stacks[0].Outputs[?OutputKey==`S3BucketName`].OutputValue' \
-  --output text)
-
-#### Using Integrated Mode (with bucket template parameters)
-
-```bash
-aws cloudformation create-stack \
-  --stack-name cfn-s3-policy-dev \
-  --template-body file://templates/s3-bucket-policy.yaml \
-  --parameters file://parameters/policy-dev.json
-```
-
-#### Using Generic Mode (standalone with direct bucket name)
-
-```bash
-aws cloudformation create-stack \
-  --stack-name cfn-s3-policy-dev \
-  --template-body file://templates/s3-bucket-policy.yaml \
-  --parameters \
-    ParameterKey=BucketName,ParameterValue=my-existing-bucket \
-    ParameterKey=ProjectName,ParameterValue=""
-```
-
-#### Option C: Deploy with CI Suffix
-
-```bash
-# Development with CI suffix (e.g., for GitLab CI)
-aws cloudformation create-stack \
-  --stack-name cfn-s3-bucket-dev-ci \
-  --template-body file://templates/s3-bucket.yaml \
-  --parameters \
-    ParameterKey=ProjectName,ParameterValue=myproject \
-    ParameterKey=BucketBaseName,ParameterValue=cfn-bucket \
-    ParameterKey=environment,ParameterValue=devl \
-    ParameterKey=CiSuffix,ParameterValue=$CI_PIPELINE_ID
-```
-
-## Bucket Naming Convention
-
-The templates generate bucket names using the following pattern:
-
-**Without CI Suffix:**
-
-```bash
-{ProjectName}-{BucketBaseName}-{AccountId}-{Environment}-{Region}
-```
-
-Example: `myproject-cfn-bucket-123456789012-devl-us-east-1`
-
-**With CI Suffix:**
-
-```bash
-{ProjectName}-{BucketBaseName}-{AccountId}-{Environment}-{Region}-{CiSuffix}
-```
-
-Example: `myproject-cfn-bucket-123456789012-devl-us-east-1-pipeline-12345`
-
-## Best Practices Implemented
-
-- ✅ Versioning enabled by default
-- ✅ Public access blocked by default
-- ✅ Smart bucket naming with project prefix, account ID, environment, and region
-- ✅ Optional CI suffix support for unique deployments
-- ✅ Optional policy enforcement (encryption and secure transport)
-- ✅ Export values for cross-stack references
 
 ## License
 
